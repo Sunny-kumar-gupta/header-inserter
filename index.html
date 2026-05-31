@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Excel Billing Table Modifier</title>
+  <script src="xlsx-js-style.bundle.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #F0F9FF; color: #1E40AF;
+      min-height: 100vh; display: flex;
+      justify-content: center; padding: 2rem 1rem;
+    }
+    .page { width: 100%; max-width: 720px; }
+
+    /* Header */
+    .header { display: flex; align-items: center; gap: 12px; margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid #BFDBFE; }
+    .logo { width: 44px; height: 44px; background: #EFF6FF; border-radius: 10px; display: flex; align-items: center; justify-content: center; border: 1px solid #BFDBFE; flex-shrink: 0; }
+    .logo i { font-size: 22px; color: #3B82F6; }
+    .header-text h1 { font-size: 18px; font-weight: 700; color: #1E40AF; }
+    .header-text p  { font-size: 12px; color: #60A5FA; margin-top: 2px; }
+
+    /* Upload */
+    .upload-zone { border: 2px dashed #93C5FD; border-radius: 14px; padding: 2rem; text-align: center; background: #EFF6FF; cursor: pointer; transition: background 0.2s, border-color 0.2s; }
+    .upload-zone:hover, .upload-zone.drag-over { background: #DBEAFE; border-color: #3B82F6; }
+    .upload-zone.has-file { background: #DBEAFE; border-color: #3B82F6; border-style: solid; }
+    .upload-zone i.upload-icon { font-size: 36px; color: #3B82F6; display: block; margin-bottom: 0.5rem; }
+    .upload-zone .uz-title { font-size: 14px; color: #1E40AF; font-weight: 600; }
+    .upload-zone .uz-sub   { font-size: 12px; color: #6B7280; margin-top: 4px; }
+    #fileInput { display: none; }
+
+    /* Info chips */
+    .info-row { display: flex; gap: 8px; margin-top: 0.75rem; flex-wrap: wrap; }
+    .info-chip { display: flex; align-items: center; gap: 5px; background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 6px; padding: 5px 10px; font-size: 12px; color: #1E40AF; font-weight: 500; }
+    .info-chip i { font-size: 13px; color: #3B82F6; }
+    .info-chip.ok { background: #F0FDF4; border-color: #BBF7D0; color: #166534; }
+    .info-chip.ok i { color: #16A34A; }
+
+    /* Section */
+    .section { margin-top: 1.25rem; }
+    .section-label { font-size: 11px; font-weight: 700; color: #1E40AF; letter-spacing: 0.07em; text-transform: uppercase; margin-bottom: 8px; }
+
+    /* Card */
+    .card { background: #fff; border: 1px solid #BFDBFE; border-radius: 12px; padding: 1rem 1.25rem; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+
+    .field label { font-size: 12px; color: #60A5FA; margin-bottom: 5px; display: block; font-weight: 500; }
+    .field input, .field select { width: 100%; padding: 8px 10px; font-size: 13px; border: 1px solid #BFDBFE; border-radius: 8px; background: #F0F9FF; color: #1E40AF; outline: none; transition: border-color 0.15s; }
+    .field input:focus, .field select:focus { border-color: #3B82F6; background: #fff; }
+
+    /* Toggles */
+    .toggle-group { display: flex; gap: 8px; flex-wrap: wrap; }
+    .toggle { padding: 6px 14px; font-size: 13px; border: 1px solid #BFDBFE; border-radius: 8px; background: #F0F9FF; color: #3B82F6; cursor: pointer; transition: all 0.15s; user-select: none; }
+    .toggle:hover { background: #DBEAFE; }
+    .toggle.active { background: #3B82F6; color: #fff; border-color: #3B82F6; }
+
+    /* Colour picker grid */
+    .color-section { margin-top: 12px; }
+    .color-section label { font-size: 12px; color: #60A5FA; margin-bottom: 8px; display: block; font-weight: 500; }
+    .color-grid { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .color-swatch {
+      width: 32px; height: 32px; border-radius: 8px; cursor: pointer;
+      border: 2px solid transparent; transition: transform 0.15s, border-color 0.15s;
+      display: flex; align-items: center; justify-content: center;
+      position: relative;
+    }
+    .color-swatch:hover { transform: scale(1.12); }
+    .color-swatch.selected { border-color: #1E40AF; transform: scale(1.1); }
+    .color-swatch.selected::after { content: '✓'; font-size: 14px; font-weight: 700; }
+    .color-swatch-label { font-size: 11px; color: #6B7280; }
+    .custom-color-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .custom-color-wrap input[type=color] { width: 32px; height: 32px; border-radius: 8px; border: 1px solid #BFDBFE; cursor: pointer; padding: 1px; background: #fff; }
+    .text-color-section { margin-top: 10px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .text-color-section label { font-size: 12px; color: #60A5FA; font-weight: 500; }
+    .text-toggle { padding: 5px 12px; font-size: 12px; border: 1px solid #BFDBFE; border-radius: 8px; background: #F0F9FF; color: #3B82F6; cursor: pointer; transition: all 0.15s; font-weight: 600; }
+    .text-toggle.active { background: #3B82F6; color: #fff; border-color: #3B82F6; }
+
+    /* Live preview swatch */
+    .live-preview { margin-top: 12px; border-radius: 8px; overflow: hidden; border: 1px solid #BFDBFE; }
+    .live-preview-row { display: flex; font-size: 12px; }
+    .live-preview-row .cell { flex: 1; padding: 7px 10px; border-right: 1px solid #BFDBFE; }
+    .live-preview-row .cell:last-child { border-right: none; }
+    .lp-header { background: #1E40AF; color: #fff; font-weight: 700; }
+    .lp-total  { background: #FEF9C3; color: #854D0E; font-weight: 600; }
+    .lp-blank  { background: #fff; height: 18px; }
+    .lp-inserted { font-weight: 600; }
+    .lp-data   { background: #F8FAFF; color: #374151; }
+
+    /* Buttons */
+    .actions { display: flex; gap: 10px; margin-top: 1.25rem; }
+    .btn { flex: 1; padding: 11px 14px; font-size: 13px; border-radius: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px; font-weight: 700; transition: all 0.15s; border: none; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn i { font-size: 15px; }
+    .btn-primary  { background: #3B82F6; color: #fff; }
+    .btn-primary:hover:not(:disabled)  { background: #2563EB; }
+    .btn-secondary { background: #EFF6FF; color: #3B82F6; border: 1px solid #BFDBFE; }
+    .btn-secondary:hover:not(:disabled) { background: #DBEAFE; }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
+
+    /* Status */
+    .status-bar { margin-top: 0.75rem; background: #EFF6FF; border-radius: 8px; padding: 9px 14px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #3B82F6; border: 1px solid #BFDBFE; font-weight: 500; min-height: 38px; }
+    .status-bar.error   { background: #FEF2F2; border-color: #FCA5A5; color: #B91C1C; }
+    .status-bar.success { background: #F0FDF4; border-color: #BBF7D0; color: #166534; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex-shrink: 0; animation: pulse 1.5s infinite; }
+    .dot.still { animation: none; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    .progress-wrap { height: 4px; background: #DBEAFE; border-radius: 2px; margin-top: 6px; overflow: hidden; display: none; }
+    .progress-wrap.show { display: block; }
+    .progress-bar { height: 100%; background: #3B82F6; border-radius: 2px; width: 0%; transition: width 0.3s ease; }
+
+    @media (max-width: 520px) {
+      .row2, .row3, .actions { grid-template-columns: 1fr; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="logo"><i class="ti ti-file-spreadsheet" aria-hidden="true"></i></div>
+    <div class="header-text">
+      <h1>Excel billing table modifier</h1>
+      <p>Processes your file in the browser — no upload to any server</p>
+    </div>
+  </div>
+
+  <!-- Upload zone -->
+  <div class="upload-zone" id="uploadZone">
+    <i class="ti ti-cloud-upload upload-icon" id="uploadIcon" aria-hidden="true"></i>
+    <div class="uz-title" id="uploadTitle">Drop your .xlsx file here</div>
+    <div class="uz-sub"   id="uploadSub">or click to browse</div>
+    <input type="file" id="fileInput" accept=".xlsx,.xls"/>
+  </div>
+
+  <!-- Info chips -->
+  <div class="info-row" id="infoRow">
+    <div class="info-chip" id="chipRows"><i class="ti ti-table"></i> No file loaded</div>
+    <div class="info-chip" id="chipTotals"><i class="ti ti-list-check"></i> —</div>
+    <div class="info-chip" id="chipCols"><i class="ti ti-columns"></i> —</div>
+  </div>
+
+  <!-- Settings -->
+  <div class="section">
+    <div class="section-label">Settings</div>
+    <div class="card">
+      <div class="row2">
+        <div class="field">
+          <label>Detection column</label>
+          <select id="detectCol"><option value="0">Referral Doctor (col A)</option></select>
+        </div>
+        <div class="field">
+          <label>Keyword to detect</label>
+          <input type="text" id="keyword" value="Total"/>
+        </div>
+      </div>
+      <div style="margin-top:12px">
+        <div class="field">
+          <label>Blank rows to insert</label>
+          <div class="toggle-group" id="blankRowGroup">
+            <div class="toggle" data-val="0">0</div>
+            <div class="toggle active" data-val="1">1</div>
+            <div class="toggle" data-val="2">2</div>
+            <div class="toggle" data-val="3">3</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Colour options -->
+  <div class="section">
+    <div class="section-label">Row colour (after Total)</div>
+    <div class="card">
+
+      <div class="color-section">
+        <label>Background colour</label>
+        <div class="color-grid" id="colorGrid">
+          <!-- swatches injected by JS -->
+        </div>
+      </div>
+
+      <div class="text-color-section" style="margin-top:14px">
+        <label>Text colour</label>
+        <div class="toggle-group" id="textColorGroup">
+          <div class="text-toggle active" data-tc="1E40AF" style="color:#1E40AF; border-color:#1E40AF;">Dark blue</div>
+          <div class="text-toggle" data-tc="000000" style="color:#111;">Black</div>
+          <div class="text-toggle" data-tc="166534" style="color:#166534; border-color:#166534;">Dark green</div>
+          <div class="text-toggle" data-tc="7C3AED" style="color:#7C3AED; border-color:#7C3AED;">Purple</div>
+          <div class="text-toggle" data-tc="9A3412" style="color:#9A3412; border-color:#9A3412;">Brown</div>
+          <div class="text-toggle" data-tc="FFFFFF" style="color:#fff; background:#6B7280; border-color:#6B7280;">White</div>
+        </div>
+      </div>
+
+      <div class="text-color-section" style="margin-top:10px">
+        <label>Bold text</label>
+        <div class="toggle-group" id="boldGroup">
+          <div class="toggle active" data-val="yes">Yes</div>
+          <div class="toggle" data-val="no">No</div>
+        </div>
+      </div>
+
+      <!-- Live preview -->
+      <div style="margin-top:14px">
+        <label style="font-size:12px; color:#60A5FA; font-weight:500; display:block; margin-bottom:6px;">Live preview</label>
+        <div class="live-preview">
+          <div class="live-preview-row lp-header">
+            <div class="cell">Referral Doctor</div>
+            <div class="cell">Patient Info</div>
+            <div class="cell">Bill Date</div>
+            <div class="cell">Amount</div>
+          </div>
+          <div class="live-preview-row lp-data">
+            <div class="cell">DR MANISH PARMAR</div>
+            <div class="cell">Geeta yadav</div>
+            <div class="cell">31-05-2026</div>
+            <div class="cell">600</div>
+          </div>
+          <div class="live-preview-row lp-total">
+            <div class="cell">Total</div><div class="cell"></div><div class="cell"></div>
+            <div class="cell">8100</div>
+          </div>
+          <div class="live-preview-row lp-blank"><div class="cell"></div></div>
+          <div class="live-preview-row lp-inserted" id="liveInsertedRow">
+            <div class="cell">Referral Doctor</div>
+            <div class="cell">Patient Info</div>
+            <div class="cell">Bill Date</div>
+            <div class="cell">Amount</div>
+          </div>
+          <div class="live-preview-row lp-data">
+            <div class="cell">Dr. Ajay Kumar</div>
+            <div class="cell">Sindhu Bharti</div>
+            <div class="cell">31-05-2026</div>
+            <div class="cell">265</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Actions -->
+  <div class="actions">
+    <button class="btn btn-secondary" id="btnV1" disabled>
+      <i class="ti ti-star"></i> Highlighted
+    </button>
+    <button class="btn btn-secondary" id="btnV2" disabled>
+      <i class="ti ti-file"></i> Plain (no colour)
+    </button>
+    <button class="btn btn-primary" id="btnBoth" disabled>
+      <i class="ti ti-download"></i> Download both
+    </button>
+  </div>
+
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+
+  <div class="status-bar" id="statusBar">
+    <div class="dot still"></div>
+    Upload an .xlsx file to get started
+  </div>
+
+</div>
+
+<script>
+// ── Colour palette ──────────────────────────────────────────────────────
+var PALETTE = [
+  { hex: 'DBEAFE', label: 'Light blue',    textOn: 'dark' },
+  { hex: 'BFDBFE', label: 'Blue',          textOn: 'dark' },
+  { hex: 'BAE6FD', label: 'Sky blue',      textOn: 'dark' },
+  { hex: 'A7F3D0', label: 'Mint',          textOn: 'dark' },
+  { hex: 'D9F99D', label: 'Lime',          textOn: 'dark' },
+  { hex: 'FEF08A', label: 'Yellow',        textOn: 'dark' },
+  { hex: 'FDE68A', label: 'Amber',         textOn: 'dark' },
+  { hex: 'FED7AA', label: 'Peach',         textOn: 'dark' },
+  { hex: 'FECACA', label: 'Pink-red',      textOn: 'dark' },
+  { hex: 'E9D5FF', label: 'Lavender',      textOn: 'dark' },
+  { hex: 'C7D2FE', label: 'Indigo',        textOn: 'dark' },
+  { hex: 'F9A8D4', label: 'Pink',          textOn: 'dark' },
+  { hex: 'D1FAE5', label: 'Pale green',    textOn: 'dark' },
+  { hex: 'E0F2FE', label: 'Ice blue',      textOn: 'dark' },
+  { hex: 'F3F4F6', label: 'Light gray',    textOn: 'dark' },
+  { hex: '1E40AF', label: 'Dark blue',     textOn: 'light' },
+  { hex: '166534', label: 'Dark green',    textOn: 'light' },
+  { hex: '7C3AED', label: 'Purple',        textOn: 'light' },
+  { hex: 'B91C1C', label: 'Dark red',      textOn: 'light' },
+  { hex: '374151', label: 'Charcoal',      textOn: 'light' },
+];
+
+var selectedBgHex  = 'DBEAFE';
+var selectedTextHex = '1E40AF';
+var boldText = true;
+
+// Build swatch grid
+(function buildSwatches() {
+  var grid = document.getElementById('colorGrid');
+  PALETTE.forEach(function(p) {
+    var wrap = document.createElement('div');
+    wrap.style.display = 'flex'; wrap.style.flexDirection = 'column'; wrap.style.alignItems = 'center'; wrap.style.gap = '3px';
+
+    var sw = document.createElement('div');
+    sw.className = 'color-swatch' + (p.hex === selectedBgHex ? ' selected' : '');
+    sw.style.background = '#' + p.hex;
+    sw.style.color = p.textOn === 'light' ? '#fff' : '#1E40AF';
+    sw.title = p.label;
+    sw.dataset.hex = p.hex;
+    sw.dataset.textOn = p.textOn;
+    sw.addEventListener('click', function() {
+      document.querySelectorAll('.color-swatch').forEach(function(s){ s.classList.remove('selected'); });
+      sw.classList.add('selected');
+      selectedBgHex = p.hex;
+      updateLivePreview();
+    });
+
+    var lbl = document.createElement('div');
+    lbl.className = 'color-swatch-label';
+    lbl.textContent = p.label;
+
+    wrap.appendChild(sw); wrap.appendChild(lbl);
+    grid.appendChild(wrap);
+  });
+
+  // Custom colour picker at the end
+  var customWrap = document.createElement('div');
+  customWrap.className = 'custom-color-wrap';
+  var customInput = document.createElement('input');
+  customInput.type = 'color';
+  customInput.value = '#DBEAFE';
+  customInput.title = 'Custom colour';
+  var customLabel = document.createElement('div');
+  customLabel.className = 'color-swatch-label';
+  customLabel.textContent = 'Custom';
+  customInput.addEventListener('input', function() {
+    var hex = customInput.value.replace('#','').toUpperCase();
+    selectedBgHex = hex;
+    document.querySelectorAll('.color-swatch').forEach(function(s){ s.classList.remove('selected'); });
+    updateLivePreview();
+  });
+  customWrap.appendChild(customInput);
+  customWrap.appendChild(customLabel);
+  grid.appendChild(customWrap);
+})();
+
+// Text colour toggles
+document.querySelectorAll('#textColorGroup .text-toggle').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('#textColorGroup .text-toggle').forEach(function(b){ b.classList.remove('active'); });
+    btn.classList.add('active');
+    selectedTextHex = btn.dataset.tc;
+    updateLivePreview();
+  });
+});
+
+// Bold toggles
+document.querySelectorAll('#boldGroup .toggle').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('#boldGroup .toggle').forEach(function(b){ b.classList.remove('active'); });
+    btn.classList.add('active');
+    boldText = btn.dataset.val === 'yes';
+    updateLivePreview();
+  });
+});
+
+function updateLivePreview() {
+  var row = document.getElementById('liveInsertedRow');
+  row.style.background  = '#' + selectedBgHex;
+  row.style.color       = '#' + selectedTextHex;
+  row.style.fontWeight  = boldText ? '700' : '400';
+}
+updateLivePreview();
+
+// ── Blank row toggles ──────────────────────────────────────────────────
+document.querySelectorAll('#blankRowGroup .toggle').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('#blankRowGroup .toggle').forEach(function(b){ b.classList.remove('active'); });
+    btn.classList.add('active');
+  });
+});
+
+// ── State ──────────────────────────────────────────────────────────────
+var workbookData = null;
+var headerRow    = null;
+var totalCount   = 0;
+var colCount     = 0;
+
+// ── Helpers ────────────────────────────────────────────────────────────
+function setStatus(msg, type) {
+  var bar = document.getElementById('statusBar');
+  bar.className = 'status-bar' + (type ? ' ' + type : '');
+  var dotCls = (type === 'success' || type === 'error') ? 'dot still' : 'dot';
+  bar.innerHTML = '<div class="' + dotCls + '"></div>' + msg;
+}
+function setProgress(pct) {
+  var wrap = document.getElementById('progressWrap');
+  var bar  = document.getElementById('progressBar');
+  if (pct <= 0) { wrap.classList.remove('show'); bar.style.width = '0%'; return; }
+  wrap.classList.add('show');
+  bar.style.width = Math.min(pct,100) + '%';
+}
+function enableButtons(on) {
+  ['btnV1','btnV2','btnBoth'].forEach(function(id){ document.getElementById(id).disabled = !on; });
+}
+function updateChips(rows, totals, cols) {
+  function set(id, icon, text, ok) {
+    var el = document.getElementById(id);
+    el.innerHTML = '<i class="ti ti-' + icon + '"></i> ' + text;
+    el.className = 'info-chip' + (ok ? ' ok' : '');
+  }
+  if (rows    !== null) set('chipRows',   'table',      rows.toLocaleString() + ' rows detected', true);
+  if (totals  !== null) set('chipTotals', 'list-check', totals.toLocaleString() + ' total rows found', true);
+  if (cols    !== null) set('chipCols',   'columns',    cols + ' columns', true);
+}
+
+// ── File reading ───────────────────────────────────────────────────────
+function readFile(file) {
+  if (!file) return;
+  if (!/\.(xlsx|xls)$/i.test(file.name)) {
+    setStatus('Please upload a valid .xlsx or .xls file.', 'error'); return;
+  }
+  setStatus('Reading file…'); setProgress(10); enableButtons(false);
+
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      setProgress(40);
+      var data = new Uint8Array(e.target.result);
+      var wb   = XLSX.read(data, { type: 'array', cellDates: true });
+      var ws   = wb.Sheets[wb.SheetNames[0]];
+      setProgress(65);
+      var rows = XLSX.utils.sheet_to_json(ws, { header:1, defval:'', raw:false, dateNF:'dd-mm-yyyy' });
+      if (!rows || rows.length < 2) {
+        setStatus('File appears empty.', 'error'); setProgress(0); return;
+      }
+      workbookData = rows;
+      headerRow    = rows[0].slice();
+      colCount     = headerRow.length;
+
+      var kw  = document.getElementById('keyword').value.trim() || 'Total';
+      var col = parseInt(document.getElementById('detectCol').value, 10) || 0;
+      totalCount = 0;
+      for (var i = 1; i < rows.length; i++) {
+        if (String(rows[i][col] || '').trim() === kw) totalCount++;
+      }
+      setProgress(85);
+
+      // Populate column dropdown
+      var sel = document.getElementById('detectCol');
+      sel.innerHTML = '';
+      headerRow.forEach(function(h, idx) {
+        var o = document.createElement('option');
+        o.value = idx;
+        o.textContent = (h || 'Column ' + (idx+1)) + ' (col ' + String.fromCharCode(65+idx) + ')';
+        sel.appendChild(o);
+      });
+
+      updateChips(rows.length, totalCount, colCount);
+      document.getElementById('uploadZone').classList.add('has-file');
+      document.getElementById('uploadIcon').className = 'ti ti-circle-check upload-icon';
+      document.getElementById('uploadTitle').textContent = file.name;
+      document.getElementById('uploadSub').textContent   = 'Click to choose a different file';
+      enableButtons(true);
+      setProgress(100); setTimeout(function(){ setProgress(0); }, 600);
+      setStatus('✓ File loaded — ' + rows.length + ' rows, ' + totalCount + ' "' + kw + '" rows found. Ready!', 'success');
+    } catch(err) {
+      setStatus('Error reading file: ' + err.message, 'error'); setProgress(0);
+    }
+  };
+  reader.onerror = function() { setStatus('Could not read the file.', 'error'); setProgress(0); };
+  reader.readAsArrayBuffer(file);
+}
+
+// ── Build xlsx with real cell styles ──────────────────────────────────
+function buildWorkbook(useHighlight) {
+  var kw     = document.getElementById('keyword').value.trim() || 'Total';
+  var colIdx = parseInt(document.getElementById('detectCol').value, 10) || 0;
+  var blanks = parseInt(document.querySelector('#blankRowGroup .toggle.active').getAttribute('data-val'), 10);
+
+  var bgHex   = useHighlight ? selectedBgHex   : null;
+  var textHex = useHighlight ? selectedTextHex : '000000';
+  var isBold  = useHighlight ? boldText        : false;
+
+  // Build new row list with type tags
+  var newRows = [];   // { vals: [], type: 'header'|'data'|'total'|'blank'|'inserted' }
+  for (var i = 0; i < workbookData.length; i++) {
+    var type = i === 0 ? 'header' : (String(workbookData[i][colIdx] || '').trim() === kw ? 'total' : 'data');
+    newRows.push({ vals: workbookData[i].slice(), type: type });
+    if (type === 'total') {
+      for (var b = 0; b < blanks; b++) {
+        newRows.push({ vals: new Array(colCount).fill(''), type: 'blank' });
+      }
+      newRows.push({ vals: headerRow.slice(), type: 'inserted' });
+    }
+  }
+
+  var wb = XLSX.utils.book_new();
+  var ws = XLSX.utils.aoa_to_sheet(newRows.map(function(r){ return r.vals; }));
+
+  // Apply styles row by row
+  newRows.forEach(function(row, ri) {
+    row.vals.forEach(function(val, ci) {
+      var addr = XLSX.utils.encode_cell({ r: ri, c: ci });
+      if (!ws[addr]) ws[addr] = { v: val, t: (typeof val === 'number' ? 'n' : 's') };
+
+      var s = {};
+      if (row.type === 'header') {
+        s = {
+          fill: { patternType: 'solid', fgColor: { rgb: '1E40AF' } },
+          font: { bold: true, color: { rgb: 'FFFFFF' }, name: 'Calibri', sz: 11 },
+          alignment: { horizontal: 'left', vertical: 'center', wrapText: false }
+        };
+      } else if (row.type === 'total') {
+        s = {
+          fill: { patternType: 'solid', fgColor: { rgb: 'FEF9C3' } },
+          font: { bold: true, color: { rgb: '854D0E' }, name: 'Calibri', sz: 11 },
+          alignment: { horizontal: 'left', vertical: 'center' }
+        };
+      } else if (row.type === 'inserted') {
+        s = {
+          fill: bgHex
+            ? { patternType: 'solid', fgColor: { rgb: bgHex } }
+            : { patternType: 'none'  },
+          font: { bold: isBold, color: { rgb: textHex }, name: 'Calibri', sz: 11 },
+          alignment: { horizontal: 'left', vertical: 'center' }
+        };
+      } else {
+        s = {
+          font: { name: 'Calibri', sz: 11 },
+          alignment: { horizontal: 'left', vertical: 'center' }
+        };
+      }
+      ws[addr].s = s;
+    });
+  });
+
+  // Set column widths
+  ws['!cols'] = headerRow.map(function(){ return { wch: 22 }; });
+
+  XLSX.utils.book_append_sheet(wb, ws, 'data');
+  return wb;
+}
+
+function downloadWB(wb, filename) {
+  XLSX.writeFile(wb, filename, { bookType: 'xlsx', type: 'binary', cellStyles: true });
+}
+
+function generate(which) {
+  if (!workbookData) { setStatus('Upload a file first.', 'error'); return; }
+  setStatus('Processing…'); setProgress(20); enableButtons(false);
+
+  setTimeout(function() {
+    try {
+      if (which === 'v1' || which === 'both') {
+        setProgress(45);
+        downloadWB(buildWorkbook(true),  'Billing_Highlighted.xlsx');
+      }
+      if (which === 'v2' || which === 'both') {
+        setProgress(80);
+        downloadWB(buildWorkbook(false), 'Billing_Plain.xlsx');
+      }
+      setProgress(100); setTimeout(function(){ setProgress(0); }, 600);
+      setStatus('✓ ' + (which === 'both' ? 'Both files' : 'File') + ' downloaded — ' + totalCount + ' insertions applied.', 'success');
+    } catch(err) {
+      setStatus('Error: ' + err.message, 'error'); setProgress(0);
+    }
+    enableButtons(true);
+  }, 60);
+}
+
+// ── Events ─────────────────────────────────────────────────────────────
+var uploadZone = document.getElementById('uploadZone');
+var fileInput  = document.getElementById('fileInput');
+uploadZone.addEventListener('click', function(){ fileInput.click(); });
+fileInput.addEventListener('change', function(){ if (fileInput.files[0]) readFile(fileInput.files[0]); });
+uploadZone.addEventListener('dragover',  function(e){ e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', function(){  uploadZone.classList.remove('drag-over'); });
+uploadZone.addEventListener('drop', function(e){
+  e.preventDefault(); uploadZone.classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]);
+});
+
+document.getElementById('keyword').addEventListener('input', rescan);
+document.getElementById('detectCol').addEventListener('change', rescan);
+function rescan() {
+  if (!workbookData) return;
+  var kw  = document.getElementById('keyword').value.trim() || 'Total';
+  var col = parseInt(document.getElementById('detectCol').value, 10) || 0;
+  totalCount = 0;
+  for (var i = 1; i < workbookData.length; i++) {
+    if (String(workbookData[i][col] || '').trim() === kw) totalCount++;
+  }
+  updateChips(workbookData.length, totalCount, colCount);
+  setStatus('Settings updated — ' + totalCount + ' "' + kw + '" rows found.', 'success');
+}
+
+document.getElementById('btnV1').addEventListener('click',   function(){ generate('v1'); });
+document.getElementById('btnV2').addEventListener('click',   function(){ generate('v2'); });
+document.getElementById('btnBoth').addEventListener('click', function(){ generate('both'); });
+</script>
+</body>
+</html>
